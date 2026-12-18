@@ -282,6 +282,8 @@
   </div>
 
   <script>
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1K7XCC_-eZJ4ja9bqoIXoeeC07BLQ5L-irsPogIzb-Vo/export?format=csv";
+
     const AREAS = ["الكل", "الموكامبو", "العزيزية", "الفرقان", "أدونيس", "الجامعة", "الشهباء", "الجميلية"];
     let allPlaces = [];
     let currentArea = "الكل";
@@ -308,7 +310,7 @@
     function renderPlaces() {
       const filtered = currentArea === "الكل"
         ? allPlaces
-        : allPlaces.filter(p => p.area === currentArea);
+        : allPlaces.filter(p => (p.area || "").trim() === currentArea);
 
       if (filtered.length === 0) {
         gridEl.innerHTML = `<div class="empty">لا توجد أماكن مضافة في هذه المنطقة حالياً.</div>`;
@@ -320,10 +322,10 @@
         const card = document.createElement("div");
         card.className = "card";
         card.innerHTML = `
-          <img src="${place.image}" alt="${place.name}" loading="lazy" />
+          <img src="${place.image || ""}" alt="${place.name || ""}" loading="lazy" />
           <div class="card-body">
-            <div class="card-title">${place.name}</div>
-            <span class="badge">${place.area}</span>
+            <div class="card-title">${place.name || ""}</div>
+            <span class="badge">${place.area || ""}</span>
           </div>
         `;
         card.onclick = () => openDetails(place);
@@ -332,8 +334,8 @@
     }
 
     function openDetails(place) {
-      document.getElementById("dImg").src = place.image;
-      document.getElementById("dName").textContent = place.name;
+      document.getElementById("dImg").src = place.image || "";
+      document.getElementById("dName").textContent = place.name || "-";
       document.getElementById("dArea").textContent = place.area || "-";
       document.getElementById("dLocation").textContent = place.location || "-";
       document.getElementById("dPrice").textContent = place.price || "-";
@@ -357,14 +359,79 @@
       if (e.target === modalEl) modalEl.classList.remove("open");
     };
 
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (ch === '"' && inQuotes && next === '"') {
+          cell += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          row.push(cell.trim());
+          cell = "";
+        } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && next === '\n') i++;
+          row.push(cell.trim());
+          if (row.some(v => v !== "")) rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell.trim());
+        if (row.some(v => v !== "")) rows.push(row);
+      }
+
+      if (rows.length < 2) return [];
+
+      const headerMap = {
+        "الاسم": "name",
+        "المنطقة": "area",
+        "الموقع": "location",
+        "السعر": "price",
+        "الإنترنت": "internet",
+        "الانترنت": "internet",
+        "الدوام": "hours",
+        "الأكل": "food",
+        "الاكل": "food",
+        "الصورة": "image",
+        "ملاحظات": "notes"
+      };
+
+      const headers = rows[0].map(h => {
+        const clean = h.trim();
+        return headerMap[clean] || clean.toLowerCase();
+      });
+
+      return rows.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = r[idx] || "";
+        });
+        return obj;
+      }).filter(item => item.name && item.name.trim() !== "");
+    }
+
     async function loadPlaces() {
       try {
-        const res = await fetch("./places.json?t=" + Date.now());
-        if (!res.ok) throw new Error("فشل تحميل الملف");
-        allPlaces = await res.json();
+        const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
+        const res = await fetch(SHEET_CSV_URL + sep + "t=" + Date.now());
+        if (!res.ok) throw new Error("فشل تحميل الجدول");
+        const csvText = await res.text();
+        allPlaces = parseCSV(csvText);
         renderPlaces();
       } catch (err) {
-        gridEl.innerHTML = `<div class="empty">تعذّر تحميل الأماكن حالياً.</div>`;
+        gridEl.innerHTML = `<div class="empty">تعذّر تحميل الأماكن حالياً. تأكدي من صلاحيات المشاركة للجدول.</div>`;
       }
     }
 
