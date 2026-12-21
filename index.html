@@ -238,6 +238,59 @@
       text-decoration: none;
     }
     footer a:hover { text-decoration: underline; }
+
+    /* ===== واجهة الترحيب ===== */
+    [hidden] { display: none !important; }
+
+    .intro {
+      flex: 1;
+      min-height: calc(100vh - 70px);
+      min-height: calc(100svh - 70px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 20px;
+      background: radial-gradient(circle at 50% 0%, #f2e8dc 0%, var(--bg) 65%);
+    }
+
+    .intro-inner { max-width: 720px; }
+
+    .intro-title {
+      font-size: clamp(2.6rem, 10vw, 5.2rem);
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--accent-dark);
+      margin-bottom: 18px;
+    }
+
+    .intro-text {
+      font-size: clamp(1.05rem, 2.6vw, 1.3rem);
+      color: var(--muted);
+      max-width: 36rem;
+      margin: 0 auto 32px;
+    }
+
+    .intro-btn {
+      font-family: inherit;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: #fff;
+      background: var(--accent-dark);
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 38px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: background 0.2s, transform 0.2s;
+    }
+
+    .intro-btn:hover { background: #6f4a28; transform: translateY(-2px); }
+    .intro-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+    #placesSection { scroll-margin-top: 70px; }
   </style>
 </head>
 <body>
@@ -248,7 +301,17 @@
     </div>
   </header>
 
-  <main>
+  <section class="intro" id="intro">
+    <div class="intro-inner">
+      <h1 class="intro-title">أهلاً فيك في مكاني</h1>
+      <p class="intro-text">مكاني بيجمعلك أماكن الدراسة بحلب، وبيقيّمها من ناحية الإنترنت وسياسة الأكل والشرب والسعر وأوقات الدوام، حتى تلاقي المكان المناسب لدراستك بسهولة.</p>
+      <button class="intro-btn" id="moreBtn" type="button" aria-controls="placesSection" aria-expanded="false">
+        المزيد <span aria-hidden="true">↓</span>
+      </button>
+    </div>
+  </section>
+
+  <main id="placesSection" hidden>
     <section class="hero">
       <h1>مكاني</h1>
       <p>اضغط على صورة أي مكان لتعرف الموقع، سعر الساعة، أوقات الدوام، سياسة الأكل والشرب، وسرعة الإنترنت.</p>
@@ -434,6 +497,21 @@
         gridEl.innerHTML = `<div class="empty">تعذّر تحميل الأماكن حالياً. تأكدي من صلاحيات المشاركة للجدول.</div>`;
       }
     }
+
+    const placesSection = document.getElementById("placesSection");
+    const moreBtn = document.getElementById("moreBtn");
+
+    function showPlaces(scroll) {
+      placesSection.hidden = false;
+      moreBtn.setAttribute("aria-expanded", "true");
+      if (scroll) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        placesSection.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      }
+    }
+
+    moreBtn.onclick = () => showPlaces(true);
+    if (location.hash === "#places") showPlaces(false);
 
     renderFilters();
     loadPlaces();
